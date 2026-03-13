@@ -6,6 +6,7 @@ import com.th07.quietempire.world.entity.WorldEntity;
 import com.th07.quietempire.world.map.WorldLot;
 import com.th07.quietempire.world.overlay.WorldOverlayState;
 import com.th07.quietempire.world.prop.WorldProp;
+import com.th07.quietempire.world.station.PlacedStation;
 
 import java.util.List;
 
@@ -26,12 +27,24 @@ public class WorldSceneRenderer {
             Matrix4 projection,
             WorldLot lot,
             List<WorldProp> props,
+            List<PlacedStation> placedStations,
             List<WorldEntity> entities,
             WorldOverlayState overlays,
+            PlacedStation selectedStation,
+            PlacedStation hoveredStation,
             WorldRenderFlags renderFlags
     ) {
         groundLayerRenderer.render(projection, lot);
-        objectLayerRenderer.render(projection, props, entities, renderFlags.isShadowsVisible());
+        objectLayerRenderer.render(
+                projection,
+                lot,
+                props,
+                placedStations,
+                entities,
+                selectedStation,
+                hoveredStation,
+                renderFlags.isShadowsVisible()
+        );
 
         if (renderFlags.isOverlaysVisible()) {
             overlayLayerRenderer.render(projection, lot, overlays);

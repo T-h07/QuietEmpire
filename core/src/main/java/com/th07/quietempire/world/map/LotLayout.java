@@ -1,6 +1,5 @@
 package com.th07.quietempire.world.map;
 
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.th07.quietempire.world.entity.WorldEntity;
 import com.th07.quietempire.world.prop.WorldProp;
@@ -14,20 +13,26 @@ public class LotLayout {
     private final List<WorldProp> props;
     private final List<WorldEntity> entities;
     private final List<Vector2> routePath;
-    private final Rectangle workZoneBounds;
+    private final TileArea buildableArea;
+    private final TileArea storageArea;
+    private final TileArea workstationArea;
 
     public LotLayout(
             WorldLot lot,
             List<WorldProp> props,
             List<WorldEntity> entities,
             List<Vector2> routePath,
-            Rectangle workZoneBounds
+            TileArea buildableArea,
+            TileArea storageArea,
+            TileArea workstationArea
     ) {
         this.lot = lot;
         this.props = Collections.unmodifiableList(new ArrayList<>(props));
         this.entities = Collections.unmodifiableList(new ArrayList<>(entities));
         this.routePath = Collections.unmodifiableList(copyRoute(routePath));
-        this.workZoneBounds = new Rectangle(workZoneBounds);
+        this.buildableArea = buildableArea;
+        this.storageArea = storageArea;
+        this.workstationArea = workstationArea;
     }
 
     public WorldLot getLot() {
@@ -46,8 +51,16 @@ public class LotLayout {
         return routePath;
     }
 
-    public Rectangle getWorkZoneBounds() {
-        return workZoneBounds;
+    public TileArea getBuildableArea() {
+        return buildableArea;
+    }
+
+    public TileArea getStorageArea() {
+        return storageArea;
+    }
+
+    public TileArea getWorkstationArea() {
+        return workstationArea;
     }
 
     private List<Vector2> copyRoute(List<Vector2> sourceRoute) {

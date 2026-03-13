@@ -1,6 +1,5 @@
 package com.th07.quietempire.world.map;
 
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.th07.quietempire.config.WorldVisualConfig;
 import com.th07.quietempire.world.entity.WorldEntity;
@@ -12,6 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class LotFactory {
+    private static final TileArea BUILDABLE_AREA = new TileArea(6, 6, 30, 16);
+    private static final TileArea STORAGE_AREA = new TileArea(7, 7, 8, 5);
+    private static final TileArea WORKSTATION_AREA = new TileArea(24, 7, 9, 5);
+
     private LotFactory() {
     }
 
@@ -29,7 +32,7 @@ public final class LotFactory {
 
         List<WorldProp> props = new ArrayList<>();
         addFences(lot, props);
-        addProps(lot, props);
+        addStructuralProps(lot, props);
 
         List<Vector2> routePath = buildRoutePath(lot);
         List<WorldEntity> entities = List.of(
@@ -43,14 +46,15 @@ public final class LotFactory {
                 )
         );
 
-        Rectangle workZone = new Rectangle(
-                lot.tileToWorldX(8),
-                lot.tileToWorldY(14),
-                lot.getTileSize() * 10f,
-                lot.getTileSize() * 8f
+        return new LotLayout(
+                lot,
+                props,
+                entities,
+                routePath,
+                BUILDABLE_AREA,
+                STORAGE_AREA,
+                WORKSTATION_AREA
         );
-
-        return new LotLayout(lot, props, entities, routePath, workZone);
     }
 
     private static void paintBaseGround(WorldLot lot) {
@@ -61,44 +65,47 @@ public final class LotFactory {
             }
         }
 
-        paintBaseRect(lot, 3, 4, 14, 9, GroundBaseType.COMPACT);
-        paintBaseRect(lot, 20, 4, 15, 7, GroundBaseType.COMPACT);
-        paintBaseRect(lot, 25, 14, 12, 9, GroundBaseType.COMPACT);
+        paintBaseRect(lot, BUILDABLE_AREA, GroundBaseType.COMPACT);
+        paintBaseRect(lot, STORAGE_AREA, GroundBaseType.COMPACT);
+        paintBaseRect(lot, WORKSTATION_AREA, GroundBaseType.COMPACT);
+        paintBaseRect(lot, 16, 16, 10, 4, GroundBaseType.COMPACT);
     }
 
     private static void paintGroundDecals(WorldLot lot) {
-        for (int x = 2; x < lot.getWidthInTiles() - 2; x++) {
-            lot.setDecalType(x, 12, GroundDecalType.PATH);
+        for (int x = BUILDABLE_AREA.getX(); x < BUILDABLE_AREA.getX() + BUILDABLE_AREA.getWidth(); x++) {
             lot.setDecalType(x, 13, GroundDecalType.PATH);
         }
-        for (int y = 2; y < lot.getHeightInTiles() - 2; y++) {
+        for (int y = BUILDABLE_AREA.getY(); y < BUILDABLE_AREA.getY() + BUILDABLE_AREA.getHeight(); y++) {
             lot.setDecalType(20, y, GroundDecalType.PATH);
-            lot.setDecalType(21, y, GroundDecalType.PATH);
         }
 
-        paintDecalRect(lot, 9, 15, 8, 6, GroundDecalType.PLOT);
-        paintDecalRect(lot, 28, 16, 6, 4, GroundDecalType.PLOT);
-        paintDecalRect(lot, 5, 21, 7, 3, GroundDecalType.PATCH);
+        paintDecalRect(lot, 10, 16, 7, 5, GroundDecalType.PLOT);
+        paintDecalRect(lot, 26, 16, 6, 4, GroundDecalType.PLOT);
+        paintDecalRect(lot, 8, 22, 8, 2, GroundDecalType.PATCH);
+        paintDecalRect(lot, 30, 21, 4, 2, GroundDecalType.PATCH);
     }
 
     private static void addFences(WorldLot lot, List<WorldProp> props) {
         for (int x = 2; x <= lot.getWidthInTiles() - 3; x += 2) {
-            props.add(createFenceProp("fence-south-" + x, lot.tileToWorldX(x) + 0.18f, lot.tileToWorldY(2) + 0.16f));
-            props.add(createFenceProp("fence-north-" + x, lot.tileToWorldX(x) + 0.18f, lot.tileToWorldY(lot.getHeightInTiles() - 3) + 0.16f));
+            if (x >= 18 && x <= 22) {
+                continue;
+            }
+            props.add(createFenceProp("fence-south-" + x, lot.tileToWorldX(x) + 0.2f, lot.tileToWorldY(2) + 0.2f));
+            props.add(createFenceProp("fence-north-" + x, lot.tileToWorldX(x) + 0.2f, lot.tileToWorldY(lot.getHeightInTiles() - 3) + 0.2f));
         }
         for (int y = 4; y <= lot.getHeightInTiles() - 5; y += 2) {
-            props.add(createFenceProp("fence-west-" + y, lot.tileToWorldX(2) + 0.18f, lot.tileToWorldY(y) + 0.16f));
-            props.add(createFenceProp("fence-east-" + y, lot.tileToWorldX(lot.getWidthInTiles() - 3) + 0.18f, lot.tileToWorldY(y) + 0.16f));
+            props.add(createFenceProp("fence-west-" + y, lot.tileToWorldX(2) + 0.2f, lot.tileToWorldY(y) + 0.2f));
+            props.add(createFenceProp("fence-east-" + y, lot.tileToWorldX(lot.getWidthInTiles() - 3) + 0.2f, lot.tileToWorldY(y) + 0.2f));
         }
     }
 
-    private static void addProps(WorldLot lot, List<WorldProp> props) {
+    private static void addStructuralProps(WorldLot lot, List<WorldProp> props) {
         props.add(new WorldProp(
                 "storage-yard",
                 WorldPropType.STORAGE,
-                lot.tileToWorldX(6),
-                lot.tileToWorldY(6),
-                3f,
+                lot.tileToWorldX(8),
+                lot.tileToWorldY(8),
+                4f,
                 2f,
                 1.6f,
                 WorldRenderLayer.WORLD_OBJECT,
@@ -107,10 +114,10 @@ public final class LotFactory {
         props.add(new WorldProp(
                 "workstation-a",
                 WorldPropType.WORKSTATION,
-                lot.tileToWorldX(27),
-                lot.tileToWorldY(7),
-                2.5f,
-                1.8f,
+                lot.tileToWorldX(26),
+                lot.tileToWorldY(8),
+                4f,
+                2f,
                 1.2f,
                 WorldRenderLayer.WORLD_OBJECT,
                 false
@@ -118,10 +125,10 @@ public final class LotFactory {
         props.add(new WorldProp(
                 "barrier-stack",
                 WorldPropType.BLOCKER,
-                lot.tileToWorldX(25),
+                lot.tileToWorldX(18),
                 lot.tileToWorldY(18),
-                2.2f,
-                1.3f,
+                3f,
+                2f,
                 1.5f,
                 WorldRenderLayer.WORLD_OBJECT,
                 false
@@ -129,11 +136,22 @@ public final class LotFactory {
         props.add(new WorldProp(
                 "tree-anchor",
                 WorldPropType.TREE,
-                lot.tileToWorldX(19),
-                lot.tileToWorldY(20),
-                1.1f,
-                1.0f,
+                lot.tileToWorldX(35),
+                lot.tileToWorldY(21),
+                1f,
+                1f,
                 2.8f,
+                WorldRenderLayer.WORLD_OBJECT,
+                true
+        ));
+        props.add(new WorldProp(
+                "tree-anchor-2",
+                WorldPropType.TREE,
+                lot.tileToWorldX(5),
+                lot.tileToWorldY(22),
+                1f,
+                1f,
+                2.5f,
                 WorldRenderLayer.WORLD_OBJECT,
                 true
         ));
@@ -141,28 +159,32 @@ public final class LotFactory {
 
     private static List<Vector2> buildRoutePath(WorldLot lot) {
         List<Vector2> route = new ArrayList<>();
-        route.add(new Vector2(lot.tileCenterWorldX(8), lot.tileCenterWorldY(7)));
+        route.add(new Vector2(lot.tileCenterWorldX(9), lot.tileCenterWorldY(9)));
         route.add(new Vector2(lot.tileCenterWorldX(15), lot.tileCenterWorldY(13)));
         route.add(new Vector2(lot.tileCenterWorldX(21), lot.tileCenterWorldY(13)));
-        route.add(new Vector2(lot.tileCenterWorldX(28), lot.tileCenterWorldY(8)));
-        route.add(new Vector2(lot.tileCenterWorldX(32), lot.tileCenterWorldY(17)));
-        route.add(new Vector2(lot.tileCenterWorldX(22), lot.tileCenterWorldY(21)));
-        route.add(new Vector2(lot.tileCenterWorldX(10), lot.tileCenterWorldY(18)));
+        route.add(new Vector2(lot.tileCenterWorldX(28), lot.tileCenterWorldY(9)));
+        route.add(new Vector2(lot.tileCenterWorldX(31), lot.tileCenterWorldY(17)));
+        route.add(new Vector2(lot.tileCenterWorldX(24), lot.tileCenterWorldY(20)));
+        route.add(new Vector2(lot.tileCenterWorldX(13), lot.tileCenterWorldY(19)));
         return route;
     }
 
     private static WorldProp createFenceProp(String id, float x, float y) {
-        return new WorldProp(
-                id,
-                WorldPropType.FENCE_POST,
-                x,
-                y,
-                0.64f,
-                0.34f,
-                0.9f,
-                WorldRenderLayer.WORLD_OBJECT,
-                false
-        );
+            return new WorldProp(
+                    id,
+                    WorldPropType.FENCE_POST,
+                    x,
+                    y,
+                    0.6f,
+                    0.3f,
+                    0.9f,
+                    WorldRenderLayer.WORLD_OBJECT,
+                    false
+            );
+    }
+
+    private static void paintBaseRect(WorldLot lot, TileArea area, GroundBaseType baseType) {
+        paintBaseRect(lot, area.getX(), area.getY(), area.getWidth(), area.getHeight(), baseType);
     }
 
     private static void paintBaseRect(

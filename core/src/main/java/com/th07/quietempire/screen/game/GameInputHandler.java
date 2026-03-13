@@ -14,7 +14,23 @@ public class GameInputHandler extends InputAdapter {
     @Override
     public boolean keyDown(int keycode) {
         if (keycode == Input.Keys.ESCAPE) {
-            screen.returnToMainMenu();
+            screen.handleEscapeAction();
+            return true;
+        }
+        if (keycode == Input.Keys.B) {
+            screen.toggleBuildMode();
+            return true;
+        }
+        if (keycode == Input.Keys.NUM_1) {
+            screen.selectBuildType1();
+            return true;
+        }
+        if (keycode == Input.Keys.NUM_2) {
+            screen.selectBuildType2();
+            return true;
+        }
+        if (keycode == Input.Keys.NUM_3) {
+            screen.selectBuildType3();
             return true;
         }
         if (keycode == Input.Keys.G) {
@@ -29,8 +45,12 @@ public class GameInputHandler extends InputAdapter {
             screen.toggleShadows();
             return true;
         }
-        if (keycode == Input.Keys.C) {
+        if (keycode == Input.Keys.F2) {
             screen.toggleHoverCoordinates();
+            return true;
+        }
+        if (keycode == Input.Keys.F3) {
+            screen.toggleDebugText();
             return true;
         }
         if (keycode == Input.Keys.PAGE_UP || keycode == Input.Keys.EQUALS || keycode == Input.Keys.NUMPAD_ADD) {
@@ -59,12 +79,10 @@ public class GameInputHandler extends InputAdapter {
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (button == Input.Buttons.LEFT) {
-            screen.handlePointerSelection(screenX, screenY);
-            return true;
+            return screen.handlePrimaryClick(screenX, screenY);
         }
         if (button == Input.Buttons.RIGHT) {
-            screen.clearSelection();
-            return true;
+            return screen.handleSecondaryClick(screenX, screenY);
         }
         return false;
     }

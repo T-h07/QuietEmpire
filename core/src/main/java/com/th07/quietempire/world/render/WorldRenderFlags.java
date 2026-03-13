@@ -7,12 +7,14 @@ public class WorldRenderFlags {
     private boolean overlaysVisible;
     private boolean shadowsVisible;
     private boolean hoverCoordinatesVisible;
+    private boolean debugTextVisible;
 
     public WorldRenderFlags() {
         gridVisible = WorldVisualConfig.DEBUG_GRID_DEFAULT;
         overlaysVisible = WorldVisualConfig.DEBUG_OVERLAYS_DEFAULT;
         shadowsVisible = WorldVisualConfig.DEBUG_SHADOWS_DEFAULT;
         hoverCoordinatesVisible = WorldVisualConfig.DEBUG_HOVER_COORDS_DEFAULT;
+        debugTextVisible = WorldVisualConfig.DEBUG_TEXT_DEFAULT;
     }
 
     public boolean isGridVisible() {
@@ -31,6 +33,10 @@ public class WorldRenderFlags {
         return hoverCoordinatesVisible;
     }
 
+    public boolean isDebugTextVisible() {
+        return debugTextVisible;
+    }
+
     public void toggleGridVisible() {
         gridVisible = !gridVisible;
     }
@@ -45,5 +51,9 @@ public class WorldRenderFlags {
 
     public void toggleHoverCoordinatesVisible() {
         hoverCoordinatesVisible = !hoverCoordinatesVisible;
+    }
+
+    public void toggleDebugTextVisible() {
+        debugTextVisible = !debugTextVisible;
     }
 }
