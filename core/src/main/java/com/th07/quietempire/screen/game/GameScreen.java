@@ -5,19 +5,27 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.GridPoint2;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.th07.quietempire.bootstrap.QuietEmpireGame;
 import com.th07.quietempire.config.GameConfig;
+import com.th07.quietempire.config.WorldVisualConfig;
 import com.th07.quietempire.screen.BaseScreen;
 import com.th07.quietempire.ui.UiText;
 import com.th07.quietempire.util.ResizeUtils;
 import com.th07.quietempire.world.WorldCameraController;
-import com.th07.quietempire.world.map.WorldMap;
-import com.th07.quietempire.world.map.WorldMapRenderer;
+import com.th07.quietempire.world.entity.WorldEntity;
+import com.th07.quietempire.world.map.LotFactory;
+import com.th07.quietempire.world.map.LotLayout;
+import com.th07.quietempire.world.map.WorldLot;
+import com.th07.quietempire.world.overlay.WorldOverlayState;
+import com.th07.quietempire.world.prop.WorldProp;
+import com.th07.quietempire.world.render.WorldRenderFlags;
+import com.th07.quietempire.world.render.WorldSceneRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,55 +36,64 @@ public class GameScreen extends BaseScreen {
     private final FitViewport worldViewport;
     private final ScreenViewport uiViewport;
 
-    private final WorldMap worldMap;
-    private final WorldMapRenderer worldMapRenderer;
+    private final WorldLot worldLot;
+    private final List<WorldProp> worldProps;
+    private final List<WorldEntity> worldEntities;
+    private final WorldOverlayState overlayState;
+    private final WorldRenderFlags renderFlags;
+    private final WorldSceneRenderer worldSceneRenderer;
+
     private final WorldCameraController cameraController;
 
     private final GameInputHandler inputHandler;
     private final GlyphLayout textLayout;
-    private final Vector2 cameraMarkerPosition;
     private final List<String> debugLines;
-
-    private boolean gridVisible;
+    private final Vector3 pointerWorld;
+    private final GridPoint2 pointerTile;
 
     public GameScreen(QuietEmpireGame game) {
         super(game);
 
-        worldMap = new WorldMap(
-                GameConfig.WORLD_MAP_WIDTH_TILES,
-                GameConfig.WORLD_MAP_HEIGHT_TILES,
-                GameConfig.WORLD_TILE_SIZE
-        );
+        LotLayout layout = LotFactory.createStarterLot();
+        worldLot = layout.getLot();
+        worldProps = new ArrayList<>(layout.getProps());
+        worldEntities = new ArrayList<>(layout.getEntities());
+        overlayState = new WorldOverlayState(layout.getWorkZoneBounds(), layout.getRoutePath());
+        renderFlags = new WorldRenderFlags();
 
         worldCamera = new OrthographicCamera();
         worldViewport = new FitViewport(
-                GameConfig.WORLD_VIEWPORT_WIDTH,
-                GameConfig.WORLD_VIEWPORT_HEIGHT,
+                WorldVisualConfig.VIEWPORT_WIDTH_UNITS,
+                WorldVisualConfig.VIEWPORT_HEIGHT_UNITS,
                 worldCamera
         );
         uiViewport = new ScreenViewport(new OrthographicCamera());
 
-        worldMapRenderer = new WorldMapRenderer(context.getShapeRenderer(), worldMap);
+        worldSceneRenderer = new WorldSceneRenderer(context.getShapeRenderer());
         cameraController = new WorldCameraController(
                 worldCamera,
-                worldMap.getWorldWidth(),
-                worldMap.getWorldHeight(),
-                GameConfig.CAMERA_MOVE_SPEED_UNITS
+                worldLot.getWorldMinX(),
+                worldLot.getWorldMinY(),
+                worldLot.getWorldWidth(),
+                worldLot.getWorldHeight(),
+                WorldVisualConfig.CAMERA_MOVE_SPEED_UNITS,
+                WorldVisualConfig.CAMERA_ZOOM_MIN,
+                WorldVisualConfig.CAMERA_ZOOM_MAX
         );
         cameraController.setViewportSize(worldViewport.getWorldWidth(), worldViewport.getWorldHeight());
         cameraController.centerOnMap();
 
         inputHandler = new GameInputHandler(this);
         textLayout = new GlyphLayout();
-        cameraMarkerPosition = new Vector2(worldCamera.position.x, worldCamera.position.y);
-        debugLines = new ArrayList<>(4);
-
-        gridVisible = GameConfig.DEBUG_GRID_ENABLED;
+        debugLines = new ArrayList<>(7);
+        pointerWorld = new Vector3();
+        pointerTile = new GridPoint2();
     }
 
     @Override
     public void show() {
         Gdx.input.setInputProcessor(inputHandler);
+        updateHoveredTileFromScreenCoordinates(Gdx.input.getX(), Gdx.input.getY());
     }
 
     @Override
@@ -106,13 +123,28 @@ public class GameScreen extends BaseScreen {
 
     private void update(float delta) {
         cameraController.update(delta);
-        cameraMarkerPosition.set(worldCamera.position.x, worldCamera.position.y);
+        for (WorldEntity entity : worldEntities) {
+            entity.update(delta);
+        }
+        updateHoveredTileFromScreenCoordinates(Gdx.input.getX(), Gdx.input.getY());
     }
 
     private void drawWorld() {
-        ScreenUtils.clear(0.04f, 0.05f, 0.06f, 1f);
+        ScreenUtils.clear(
+                WorldVisualConfig.CLEAR_COLOR.r,
+                WorldVisualConfig.CLEAR_COLOR.g,
+                WorldVisualConfig.CLEAR_COLOR.b,
+                WorldVisualConfig.CLEAR_COLOR.a
+        );
         worldViewport.apply();
-        worldMapRenderer.render(worldCamera.combined, gridVisible, cameraMarkerPosition);
+        worldSceneRenderer.render(
+                worldCamera.combined,
+                worldLot,
+                worldProps,
+                worldEntities,
+                overlayState,
+                renderFlags
+        );
     }
 
     private void drawUi() {
@@ -130,12 +162,13 @@ public class GameScreen extends BaseScreen {
         batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
 
-        String title = "Gameplay Shell - Quiet Empire";
+        String title = "Quiet Empire - World Visual Foundation";
         font.setColor(0.86f, 0.9f, 0.84f, 1f);
         font.draw(batch, title, UiText.centerX(textLayout, font, title, viewport.getWorldWidth()), viewport.getWorldHeight() - 18f);
 
         font.setColor(0.58f, 0.66f, 0.62f, 1f);
-        font.draw(batch, "WASD / Arrows: Move Camera   G: Toggle Grid   ESC: Main Menu", 12f, 28f);
+        font.draw(batch, "WASD/Arrows: Move  Mouse Wheel/PageUp/PageDown: Zoom", 12f, 44f);
+        font.draw(batch, "LMB: Select Tile  RMB: Clear Selection  G: Grid  O: Overlays  H: Shadows  C: Hover Coords  ESC: Menu", 12f, 24f);
 
         batch.end();
         font.setColor(previousR, previousG, previousB, previousA);
@@ -146,19 +179,40 @@ public class GameScreen extends BaseScreen {
         debugLines.add("Screen: GameScreen");
         debugLines.add(String.format(
                 Locale.US,
-                "World View: %.1f x %.1f   Camera: %.1f, %.1f",
+                "World View: %.1f x %.1f   Camera: %.1f, %.1f   Zoom: %.2f",
                 worldViewport.getWorldWidth(),
                 worldViewport.getWorldHeight(),
                 worldCamera.position.x,
-                worldCamera.position.y
+                worldCamera.position.y,
+                cameraController.getZoom()
         ));
         debugLines.add(String.format(
                 Locale.US,
-                "Map: %d x %d tiles (tile %.1f)   Grid: %s",
-                worldMap.getWidthInTiles(),
-                worldMap.getHeightInTiles(),
-                worldMap.getTileSize(),
-                gridVisible ? "on" : "off"
+                "Lot: %d x %d tiles @ %dpx / %.1fwu",
+                worldLot.getWidthInTiles(),
+                worldLot.getHeightInTiles(),
+                WorldVisualConfig.TILE_PIXEL_SIZE,
+                worldLot.getTileSize()
+        ));
+        if (renderFlags.isHoverCoordinatesVisible() && overlayState.hasHoveredTile()) {
+            debugLines.add(String.format(
+                    Locale.US,
+                    "Hover Tile: (%d, %d)",
+                    overlayState.getHoveredTile().x,
+                    overlayState.getHoveredTile().y
+            ));
+        }
+        debugLines.add(String.format(
+                Locale.US,
+                "Layers: base>variation>objects/entities>foreground>overlay>debug"
+        ));
+        debugLines.add(String.format(
+                Locale.US,
+                "Flags: Grid[%s] Overlay[%s] Shadows[%s] Hover[%s]",
+                renderFlags.isGridVisible() ? "on" : "off",
+                renderFlags.isOverlaysVisible() ? "on" : "off",
+                renderFlags.isShadowsVisible() ? "on" : "off",
+                renderFlags.isHoverCoordinatesVisible() ? "on" : "off"
         ));
         if (GameConfig.DEBUG_SHOW_FPS) {
             debugLines.add("FPS: " + Gdx.graphics.getFramesPerSecond());
@@ -171,6 +225,58 @@ public class GameScreen extends BaseScreen {
     }
 
     public void toggleGrid() {
-        gridVisible = !gridVisible;
+        renderFlags.toggleGridVisible();
+    }
+
+    public void toggleOverlays() {
+        renderFlags.toggleOverlaysVisible();
+    }
+
+    public void toggleShadows() {
+        renderFlags.toggleShadowsVisible();
+    }
+
+    public void toggleHoverCoordinates() {
+        renderFlags.toggleHoverCoordinatesVisible();
+    }
+
+    public void adjustZoom(float zoomDelta) {
+        cameraController.zoomBy(zoomDelta);
+    }
+
+    public void handlePointerMoved(int screenX, int screenY) {
+        updateHoveredTileFromScreenCoordinates(screenX, screenY);
+    }
+
+    public void handlePointerSelection(int screenX, int screenY) {
+        if (mapScreenToTile(screenX, screenY)) {
+            overlayState.setSelectedTile(worldLot, pointerTile.x, pointerTile.y);
+        }
+    }
+
+    public void clearSelection() {
+        overlayState.clearSelectedTile();
+    }
+
+    private void updateHoveredTileFromScreenCoordinates(int screenX, int screenY) {
+        if (mapScreenToTile(screenX, screenY)) {
+            overlayState.setHoveredTile(pointerTile.x, pointerTile.y);
+        } else {
+            overlayState.clearHoveredTile();
+        }
+    }
+
+    private boolean mapScreenToTile(int screenX, int screenY) {
+        pointerWorld.set(screenX, screenY, 0f);
+        worldViewport.unproject(pointerWorld);
+
+        int tileX = worldLot.worldToTileX(pointerWorld.x);
+        int tileY = worldLot.worldToTileY(pointerWorld.y);
+        if (!worldLot.containsTile(tileX, tileY)) {
+            return false;
+        }
+
+        pointerTile.set(tileX, tileY);
+        return true;
     }
 }

@@ -7,18 +7,35 @@ import com.badlogic.gdx.math.MathUtils;
 
 public class WorldCameraController {
     private final OrthographicCamera camera;
-    private final float worldWidth;
-    private final float worldHeight;
+    private final float worldMinX;
+    private final float worldMinY;
+    private final float worldMaxX;
+    private final float worldMaxY;
     private final float moveSpeed;
+    private final float minZoom;
+    private final float maxZoom;
 
     private float viewportWidth;
     private float viewportHeight;
 
-    public WorldCameraController(OrthographicCamera camera, float worldWidth, float worldHeight, float moveSpeed) {
+    public WorldCameraController(
+            OrthographicCamera camera,
+            float worldMinX,
+            float worldMinY,
+            float worldWidth,
+            float worldHeight,
+            float moveSpeed,
+            float minZoom,
+            float maxZoom
+    ) {
         this.camera = camera;
-        this.worldWidth = worldWidth;
-        this.worldHeight = worldHeight;
+        this.worldMinX = worldMinX;
+        this.worldMinY = worldMinY;
+        this.worldMaxX = worldMinX + worldWidth;
+        this.worldMaxY = worldMinY + worldHeight;
         this.moveSpeed = moveSpeed;
+        this.minZoom = minZoom;
+        this.maxZoom = maxZoom;
     }
 
     public void setViewportSize(float viewportWidth, float viewportHeight) {
@@ -29,7 +46,11 @@ public class WorldCameraController {
     }
 
     public void centerOnMap() {
-        camera.position.set(worldWidth * 0.5f, worldHeight * 0.5f, 0f);
+        camera.position.set(
+                (worldMinX + worldMaxX) * 0.5f,
+                (worldMinY + worldMaxY) * 0.5f,
+                0f
+        );
         clampToWorldBounds();
         camera.update();
     }
@@ -59,25 +80,40 @@ public class WorldCameraController {
         moveX /= length;
         moveY /= length;
 
-        camera.position.add(moveX * moveSpeed * delta, moveY * moveSpeed * delta, 0f);
+        float adjustedSpeed = moveSpeed * camera.zoom;
+        camera.position.add(moveX * adjustedSpeed * delta, moveY * adjustedSpeed * delta, 0f);
         clampToWorldBounds();
         camera.update();
     }
 
-    private void clampToWorldBounds() {
-        float halfViewportWidth = viewportWidth * 0.5f;
-        float halfViewportHeight = viewportHeight * 0.5f;
+    public void zoomBy(float zoomDelta) {
+        camera.zoom = MathUtils.clamp(camera.zoom + zoomDelta, minZoom, maxZoom);
+        clampToWorldBounds();
+        camera.update();
+    }
 
-        if (worldWidth <= viewportWidth) {
-            camera.position.x = worldWidth * 0.5f;
+    public float getZoom() {
+        return camera.zoom;
+    }
+
+    private void clampToWorldBounds() {
+        float effectiveViewportWidth = viewportWidth * camera.zoom;
+        float effectiveViewportHeight = viewportHeight * camera.zoom;
+        float halfViewportWidth = effectiveViewportWidth * 0.5f;
+        float halfViewportHeight = effectiveViewportHeight * 0.5f;
+        float worldWidth = worldMaxX - worldMinX;
+        float worldHeight = worldMaxY - worldMinY;
+
+        if (worldWidth <= effectiveViewportWidth) {
+            camera.position.x = worldMinX + worldWidth * 0.5f;
         } else {
-            camera.position.x = MathUtils.clamp(camera.position.x, halfViewportWidth, worldWidth - halfViewportWidth);
+            camera.position.x = MathUtils.clamp(camera.position.x, worldMinX + halfViewportWidth, worldMaxX - halfViewportWidth);
         }
 
-        if (worldHeight <= viewportHeight) {
-            camera.position.y = worldHeight * 0.5f;
+        if (worldHeight <= effectiveViewportHeight) {
+            camera.position.y = worldMinY + worldHeight * 0.5f;
         } else {
-            camera.position.y = MathUtils.clamp(camera.position.y, halfViewportHeight, worldHeight - halfViewportHeight);
+            camera.position.y = MathUtils.clamp(camera.position.y, worldMinY + halfViewportHeight, worldMaxY - halfViewportHeight);
         }
     }
 
